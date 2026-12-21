@@ -5,11 +5,100 @@ from __future__ import annotations
 
 import argparse
 import re
+import secrets
+import subprocess
 import sys
 import textwrap
 
 MAX_WIDTH = 72
+RECENT_COMMIT_LIMIT = 20
 URL_RE = re.compile(r"^https?://\S+$")
+
+# Curated pool of single-glyph, widely supported emojis (no flags, skin tones, or ZWJ sequences).
+EMOJI_POOL: tuple[str, ...] = (
+    # Animals & critters
+    "🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮",
+    "🐷", "🐸", "🐵", "🐔", "🐧", "🐦", "🦆", "🦅", "🦉", "🦇", "🐺", "🐗",
+    "🐴", "🦄", "🐝", "🐛", "🦋", "🐌", "🐞", "🐜", "🦟", "🦗", "🕷️", "🦂",
+    "🐢", "🐍", "🦎", "🦖", "🦕", "🐙", "🦑", "🦐", "🦞", "🦀", "🐡", "🐠",
+    "🐟", "🐬", "🐳", "🐋", "🦈", "🐊", "🦓", "🦍", "🦧", "🐘", "🦛", "🦏",
+    "🐪", "🐫", "🦒", "🦘", "🦬", "🐃", "🐂", "🐄", "🐎", "🐖", "🐏", "🐑",
+    "🦙", "🐐", "🦌", "🐕", "🐩", "🦮", "🐈", "🐓", "🦃", "🦚", "🦜", "🦢",
+    "🦩", "🕊️", "🐇", "🦝", "🦨", "🦡", "🦫", "🦦", "🦥", "🐁", "🐀", "🐿️",
+    "🦔", "🦭", "🦤", "🪶",
+    # Nature & weather
+    "🌵", "🎄", "🌲", "🌳", "🌴", "🪵", "🌱", "🌿", "☘️", "🍀", "🎍", "🪴",
+    "🎋", "🍃", "🍂", "🍁", "🍄", "🐚", "🪨", "🌾", "💐", "🌷", "🌹", "🥀",
+    "🌺", "🌸", "🌼", "🌻", "🌞", "🌝", "🌜", "🌙", "🪐", "💫", "⭐", "🌟",
+    "🌠", "🌌", "☁️", "⛅", "⛈️", "🌤️", "🌥️", "🌦️", "🌧️", "🌨️", "🌩️", "🌪️",
+    "🌫️", "🌬️", "🌀", "🌈", "☂️", "☔", "⚡", "❄️", "☃️", "⛄", "☄️", "🔥",
+    "💧", "🌊", "🪸", "🪷",
+    # Food & drink
+    "🍏", "🍎", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇", "🍓", "🫐", "🍈", "🍒",
+    "🍑", "🥭", "🍍", "🥥", "🥝", "🍅", "🍆", "🥑", "🥦", "🥬", "🥒", "🌶️",
+    "🫑", "🌽", "🥕", "🫒", "🧄", "🧅", "🥔", "🍠", "🥐", "🥯", "🍞", "🥖",
+    "🥨", "🧀", "🥚", "🍳", "🧈", "🥞", "🧇", "🥓", "🥩", "🍗", "🍖", "🦴",
+    "🌭", "🍔", "🍟", "🍕", "🫓", "🥪", "🥙", "🧆", "🌮", "🌯", "🫔", "🥗",
+    "🥘", "🫕", "🥫", "🍝", "🍜", "🍲", "🍛", "🍣", "🍱", "🥟", "🦪", "🍤",
+    "🍙", "🍚", "🍘", "🍥", "🥠", "🥮", "🍢", "🍡", "🍧", "🍨", "🍦", "🥧",
+    "🧁", "🍰", "🎂", "🍮", "🍭", "🍬", "🍫", "🍿", "🍩", "🍪", "🌰", "🥜",
+    "🍯", "🥛", "🍼", "🫖", "☕", "🍵", "🧃", "🥤", "🧋", "🍶", "🍺", "🍻",
+    "🥂", "🍷", "🥃", "🍸", "🍹", "🧉", "🍾", "🧊",
+    # Travel & places
+    "🚀", "🛸", "🛰️", "🚁", "🛶", "⛵", "🚤", "🛥️", "🛳️", "⛴️", "🚢", "🚂",
+    "🚃", "🚄", "🚅", "🚆", "🚇", "🚈", "🚉", "🚊", "🚝", "🚞", "🚋", "🚌",
+    "🚎", "🚐", "🚑", "🚒", "🚓", "🚕", "🚗", "🚙", "🛻", "🚚", "🚛", "🚜",
+    "🏎️", "🏍️", "🛵", "🚲", "🛴", "🛹", "🛼", "🛞", "🪂", "⚓", "🪝", "⛽",
+    "🚧", "🚦", "🚥", "🗺️", "🗿", "🗽", "🗼", "🏰", "🏯", "🏟️", "🎡", "🎢",
+    "🎠", "⛲", "⛱️", "🏖️", "🏝️", "🏜️", "🌋", "⛰️", "🏔️", "🗻", "🏕️", "⛺",
+    "🛖", "🏠", "🏡", "🏢", "🏛️", "🧭",
+    # Objects, music & activities
+    "🎈", "🎏", "🎀", "🎁", "🎊", "🎉", "🎎", "🏮", "🎐", "🧧", "🪁", "🔮",
+    "🪄", "🧿", "🎮", "🕹️", "🎰", "🎲", "🧩", "🧸", "🪅", "🪆", "♟️", "🃏",
+    "🀄", "🎴", "🎭", "🖼️", "🎨", "🧵", "🪡", "🧶", "🪢", "👓", "🕶️", "🥽",
+    "🎩", "🎓", "🧢", "🪖", "👑", "💍", "💎", "🎒", "🧳", "🧦", "🧤", "🧣",
+    "🌂", "💈", "⚖️", "🧰", "🧲", "🪜", "🧱", "🔩", "⚙️", "🪛", "🔋", "🪫",
+    "🔌", "💡", "🔦", "🕯️", "🪔", "🧯", "🛒", "🧺", "🧹", "🪠", "🪣", "🧼",
+    "🫧", "🪥", "🧽", "🪞", "🛋️", "🪑", "🚪", "🗝️", "🔑", "🪃", "🏹", "🎣",
+    "🤿", "🥊", "🥋", "🎽", "🛷", "⛸️", "🥌", "🎿", "⛷️", "🏂", "🎸", "🪕",
+    "🎻", "🥁", "🪘", "🎷", "🎺", "🪗", "🎹", "🎤", "🎧", "📻", "📺", "📷",
+    "📸", "📹", "📼", "🔍", "🔎", "🔬", "🔭", "📡", "⏰", "⏱️", "⏲️", "🕰️",
+    "⏳", "⌛", "🌡️", "💌", "📎", "🖇️", "✂️", "🖍️", "🖌️", "🪙", "🏺", "🪩",
+    "🪭", "🫠", "🫥", "🎃", "👻", "👾", "🤖",
+)
+
+
+def get_recent_emojis(limit: int = RECENT_COMMIT_LIMIT) -> set[str]:
+    """Return emojis used at the start of recent git commit subjects."""
+    try:
+        result = subprocess.run(
+            ["git", "log", f"-n{limit}", "--format=%s"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return set()
+
+    if result.returncode != 0:
+        return set()
+
+    used: set[str] = set()
+    for subject in result.stdout.splitlines():
+        token = subject.strip().split(" ", 1)[0]
+        if token in EMOJI_POOL:
+            used.add(token)
+    return used
+
+
+def pick_random_emoji(exclude_recent: bool = True) -> str:
+    """Pick a uniformly random emoji, avoiding recent commit emojis when possible."""
+    recent = get_recent_emojis() if exclude_recent else set()
+    candidates = [emoji for emoji in EMOJI_POOL if emoji not in recent]
+    if not candidates:
+        candidates = list(EMOJI_POOL)
+    return secrets.choice(candidates)
 
 
 def split_blocks(raw: str) -> tuple[str, list[str]]:
@@ -103,6 +192,11 @@ def main() -> int:
         action="store_true",
         help="Format for plain Markdown output (escape backticks and preserve hard line breaks).",
     )
+    parser.add_argument(
+        "--random-emoji",
+        action="store_true",
+        help="Prepend a random emoji to the title, avoiding emojis from recent commits.",
+    )
     args = parser.parse_args()
 
     raw = sys.stdin.read()
@@ -111,6 +205,9 @@ def main() -> int:
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+
+    if args.random_emoji:
+        title = f"{pick_random_emoji()} {title}"
 
     wrapped_paragraphs = [wrap_paragraph(p, width=args.width) for p in paragraphs]
     errors = validate_lengths(title, wrapped_paragraphs, width=args.width)

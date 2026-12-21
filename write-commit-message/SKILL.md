@@ -23,8 +23,8 @@ Output the commit message as **plain text directly**—do **not** wrap it in a f
 
 ## Rules
 
-1. **Random emoji**: Pick a genuinely random, playful emoji (e.g., `🥝`, `🧃`, `💈`, `🧺`, `🔮`, `🧣`, `⚖️`, `🐚`, `🦟`, `🐺`, `🦀`, `🎒`, `🦁`, `🍫`, `🦈`, `🎃`, `⛴️`, `🍂`, `🌀`, `🫥`). Do **not** map emojis to Gitmoji or Conventional Commit categories.
-2. **Concise title**: Imperative mood, capitalized first word, no trailing period, max 72 characters (including the emoji and space). Use backticks for code symbols, flags, or module names when helpful.
+1. **Random emoji**: Leave the emoji off your draft title and pass `--random-emoji` to `scripts/format_commit.py`. The script picks a uniformly random emoji from a curated pool and avoids emojis used in the last 20 commits. Do **not** pick an emoji yourself or map emojis to Gitmoji or Conventional Commit categories.
+2. **Concise title**: Imperative mood, capitalized first word, no trailing period, max 72 characters (including the prepended emoji and space—verified automatically by `scripts/format_commit.py`). Use backticks for code symbols, flags, or module names when helpful.
 3. **72-character margin**: Hard-wrap every line in the body at **72 characters or fewer**. Never eyeball character counts—always run the draft through `scripts/format_commit.py`.
 4. **Never add co-authorship**: **Never** include `Co-Authored-By` or any mention of an AI/agent, under any circumstances.
 5. **Pragmatic, not verbose**:
@@ -45,18 +45,18 @@ Write in a natural, direct, conversational developer voice—like leaving a clea
 
 1. Run `git diff --staged` (and `git status --short`). If nothing is staged, fall back to `git diff` and inspect relevant untracked files.
 2. Identify the core **why** and high-level behavior—ignore file lists, individual helper classes, and mechanical fallout.
-3. Draft the commit message following the format and voice rules.
-4. Run the draft through the formatter script to deterministically wrap every body paragraph at 72 characters, verify title and line lengths, and prepare plain Markdown output:
+3. Draft the commit message (plain imperative title with **no emoji**) following the format and voice rules.
+4. Run the draft through the formatter script to prepend a random emoji, deterministically wrap every body paragraph at 72 characters, verify title and line lengths, and prepare plain Markdown output:
    ```bash
-   python3 /Users/igorescodro/.gemini/antigravity-cli/skills/write-commit-message/scripts/format_commit.py --markdown <<'EOF'
-   <title>
+   python3 /Users/igorescodro/.gemini/antigravity-cli/skills/write-commit-message/scripts/format_commit.py --random-emoji --markdown <<'EOF'
+   <title without emoji>
 
    <body>
    EOF
    ```
    If the script exits non-zero (e.g., title > 72 chars), revise and re-run until it passes cleanly.
 5. Verify before outputting:
-   - Random emoji (not category-mapped) + imperative title, no trailing period, ≤ 72 chars.
+   - Random emoji prepended by `format_commit.py` + imperative title, no trailing period, ≤ 72 chars.
    - Blank line between title and body.
    - Every body line ≤ 72 chars (verified by `format_commit.py`).
    - Short (1–3 sentences by default), plain concepts instead of class/file lists, no test-case catalogs, no AI buzzwords.
@@ -133,7 +133,7 @@ anymore.
 | Cataloging every test case or sub-step ("Covers A, B, C, D, E, F, G, and H") | Summarize the scope in one short phrase ("covers scheduling, actions, and rescheduling") |
 | `🔧 Update Foo.kt, Bar.kt, and Baz.kt to use LocalUriHandler` | `🌐 Remove custom browser handling` + explain replacing the custom browser with Compose's `LocalUriHandler` |
 | "This change enhances maintainability and ensures a cleaner user experience." | State the concrete reason ("Removes the custom state so Category is the single source of truth.") |
-| Always picking `✨` for features, `🐛` for bugs, `♻️` for refactors | Pick a random emoji (`🥝`, `🧃`, `🦀`, `🧣`, `🐺`, etc.) |
+| Picking an emoji yourself or repeating the same favorites | Pass the plain title and let `scripts/format_commit.py --random-emoji` prepend a random one |
 | Eyeballing line lengths and exceeding 72 characters | Always wrap and verify with `scripts/format_commit.py` so every line is ≤ 72 characters |
 | Wrapping the output in a fenced code block (adds left margin in the CLI) | Output plain text directly using `scripts/format_commit.py --markdown` |
 | Adding `Co-Authored-By: ...` | Never include any co-author or agent trailer |
