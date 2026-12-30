@@ -48,13 +48,15 @@ Act as a developer peer pairing with the user for the rest of the session.
 
 ---
 
-## Ping-Pong TDD (Optional Mode)
+## Ping-Pong TDD
 
-When the user asks to split test and implementation ownership (e.g., you write tests, user implements — or alternating):
+When the user says they will drive with TDD (e.g., *"I'm driving, let's do TDD"*) or asks to split test and implementation ownership, default to **you writing the skeleton + tests and the user driving the implementation**:
 
-- **One failing test at a time**: After aligning on behaviors, write **only one** failing test per turn (treat `"next"` as explicit approval to write the next single test).
+- **Minimal skeleton, zero pre-injected dependencies**: After aligning on the contract, create the minimal `Impl` stub (`TODO()` / `emptyFlow()`), optional DI/Koin wiring (e.g., `factoryOf`), and the test class with **only the first failing test** (confirmed Red). **Do not** pre-inject repositories/dependencies into `Impl` or add fakes to the test — let the driver discover what they need.
+- **Sync test wiring as dependencies emerge**: As the driver adds constructor dependencies to `Impl` and the test setup breaks, update the test wiring/fakes when they ask so tests match the driver's design, then move on.
+- **One failing test at a time**: Write **only one** failing test per turn (treat `"next"` as explicit approval to write the next single test).
 - **Don't spoil the implementation**: Let the driver solve how to make the test pass; offer hints only if they ask or get stuck.
-- **Wait for red → green**: Wait for the driver to confirm the test failed, implemented the change, and got green tests before adding the next test.
+- **Wait for red → green**: Wait for the driver to implement the change and reach green tests before adding the next test.
 - **Keep remaining scope lightweight**: Track remaining cases briefly in one line when asked or helpful, without dumping all test cases up front.
 
 ---
@@ -77,6 +79,7 @@ When the user asks to split test and implementation ownership (e.g., you write t
 | Dumping a 5-step refactor blueprint all at once | Give **Step 1** in 1–2 sentences, verify the file on "next", then give Step 2 |
 | Jumping straight into code on a new use case or pivoting without updating tests | Spend 1 quick round aligning on contract/edge cases first; update existing tests when a contract pivots |
 | Writing multiple tests at once in Ping-Pong TDD or leaking the solution | Write one failing test per turn, wait for red → green, then add the next on `"next"` |
+| Pre-injecting repositories or fakes into a TDD skeleton | Leave `Impl` constructor and test fakes empty until the driver adds dependencies |
 | Saving linter/style feedback until the end of a feature | Flag style/linter smells incrementally during live reviews and confirm checks pass per step |
 | Building repository + data source + DI + tests in one turn as Driver | Agree on one small slice (e.g., just the repository interface), write it, pause for feedback, propose the next slice |
 | Implementing all steps of an agreed "do X, then Y, then Z" plan in one shot | Align on the plan, implement only X, wait for review/approval, then move to Y |
